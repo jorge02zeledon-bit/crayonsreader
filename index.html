@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Crayons Reader · Book Scanner</title>
+  <meta name="description" content="Scan textbook pages and homework with your phone or laptop camera. Everything stays on your device and works without internet.">
+  <meta name="theme-color" content="#1f2937">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Crayons Reader">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">
+      <img src="/icons/icon.svg" alt="" width="34" height="34">
+      <span><strong>Crayons Reader</strong><small>Book Scanner</small></span>
+    </a>
+    <div class="top-right">
+      <span id="offline-badge" class="badge" hidden>Offline · still works</span>
+      <button id="install-btn" class="btn ghost small" hidden>Install app</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="scanner card">
+      <div class="viewfinder" id="viewfinder">
+        <video id="video" playsinline autoplay muted></video>
+        <div class="guide-frame" aria-hidden="true"></div>
+        <div id="camera-msg" class="camera-msg">
+          <p><strong>Point the camera at a page.</strong></p>
+          <p>Tap <em>Start camera</em> to begin. Nothing is uploaded, and scanning works without internet.</p>
+          <button id="start-btn" class="btn primary">Start camera</button>
+        </div>
+        <div id="flash" class="flash" aria-hidden="true"></div>
+      </div>
+
+      <div class="controls">
+        <div class="filters" role="radiogroup" aria-label="Scan mode">
+          <label><input type="radio" name="mode" value="color" checked><span>Color</span></label>
+          <label><input type="radio" name="mode" value="gray"><span>Enhanced</span></label>
+          <label><input type="radio" name="mode" value="bw"><span>Black &amp; white</span></label>
+        </div>
+        <div class="capture-row">
+          <button id="switch-btn" class="btn round" title="Switch camera" aria-label="Switch camera" hidden>⟲</button>
+          <button id="capture-btn" class="shutter" aria-label="Capture page" disabled><span></span></button>
+          <button id="torch-btn" class="btn round" title="Flashlight" aria-label="Toggle flashlight" hidden>☀</button>
+        </div>
+        <label class="btn ghost import">
+          Import photos
+          <input id="import-input" type="file" accept="image/*" multiple hidden>
+        </label>
+      </div>
+    </section>
+
+    <section class="pages card">
+      <div class="pages-head">
+        <input id="doc-title" class="title-input" type="text" value="My scan" aria-label="Document name" maxlength="80">
+        <span id="page-count" class="muted">0 pages</span>
+      </div>
+
+      <div id="page-grid" class="page-grid" aria-live="polite"></div>
+      <p id="empty-msg" class="muted empty">Captured pages show up here. Tap a page to see it larger.</p>
+
+      <div class="actions">
+        <button id="pdf-btn" class="btn primary" disabled>Download PDF</button>
+        <button id="share-btn" class="btn" disabled hidden>Share PDF</button>
+        <button id="jpg-btn" class="btn" disabled>Download images</button>
+        <button id="clear-btn" class="btn danger" disabled>Clear all</button>
+      </div>
+    </section>
+
+    <section class="about">
+      <h2>How it works</h2>
+      <ol>
+        <li><strong>Scan.</strong> Hold the book flat, line the page up inside the frame and tap the shutter. Use <em>Enhanced</em> for textbooks and <em>Black &amp; white</em> for worksheets.</li>
+        <li><strong>Review.</strong> Rotate, reorder or delete pages. Everything is saved on this device, so you can close the tab and come back later.</li>
+        <li><strong>Share.</strong> Download one PDF to send to your tutor or student, or keep the pages as images.</li>
+      </ol>
+      <p class="muted">Your scans never leave your phone or computer. This page works without an internet connection once it has loaded, and you can install it like an app from your browser menu.</p>
+    </section>
+  </main>
+
+  <footer class="muted">Crayons Reader · a tool from Crayons tutoring</footer>
+
+  <div id="lightbox" class="lightbox" hidden>
+    <button id="lightbox-close" class="btn ghost" aria-label="Close">✕ Close</button>
+    <img id="lightbox-img" alt="Scanned page">
+  </div>
+
+  <canvas id="work" hidden></canvas>
+  <script src="/app.js"></script>
+</body>
+</html>
