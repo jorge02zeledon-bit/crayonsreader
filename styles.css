@@ -35,6 +35,8 @@ button, input { font: inherit; }
 .brand strong { font-size: 17px; }
 .brand small { color: var(--muted); font-size: 12px; }
 .top-right { display: flex; gap: 8px; align-items: center; }
+.camera-link { text-decoration: none; white-space: nowrap; }
+footer a { color: inherit; }
 .badge { font-size: 12px; background: #fff7d6; color: #7a5a00; border: 1px solid #f3dd8a; padding: 3px 8px; border-radius: 999px; }
 
 main { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }

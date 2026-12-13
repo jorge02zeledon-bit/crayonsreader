@@ -1,0 +1,24 @@
+[Unit]
+Description=Crayons Reader school camera server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=crayons-camera
+Group=video
+SupplementaryGroups=video render
+Environment=CAMERA_HOST=127.0.0.1
+Environment=CAMERA_PORT=8080
+Environment=CAMERA_MEDIA=/var/lib/crayons-camera/media
+Environment=CAMERA_PASSWORD_FILE=/etc/crayons-camera/password
+ExecStart=/usr/bin/python3 /opt/crayons-camera/camera_server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/crayons-camera
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
