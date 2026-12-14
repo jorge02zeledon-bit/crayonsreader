@@ -11,6 +11,8 @@
 # or from a clone: sudo bash pi/install.sh
 set -euo pipefail
 
+main() {
+
 HOSTNAME_PUBLIC="${CAMERA_HOSTNAME:-camera.crayonsreader.com}"
 TUNNEL_NAME="${TUNNEL_NAME:-crayons-school-camera}"
 REPO_RAW="https://crayonsreader.com/pi"
@@ -24,9 +26,9 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 say() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 
 say "Installing packages"
-apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-picamera2 python3-opencv ffmpeg curl ca-certificates gnupg >/dev/null || \
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-opencv ffmpeg curl ca-certificates gnupg >/dev/null
+apt-get update -qq </dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-picamera2 python3-opencv ffmpeg curl ca-certificates gnupg >/dev/null </dev/null || \
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-opencv ffmpeg curl ca-certificates gnupg >/dev/null </dev/null
 
 say "Installing the camera server"
 id -u crayons-camera >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin --groups video crayons-camera
@@ -55,12 +57,14 @@ fi
 
 say "Installing cloudflared"
 if ! command -v cloudflared >/dev/null; then
-  mkdir -p --mode=0755 /usr/share/keyrings
-  curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
-  CODENAME="$(. /etc/os-release && echo "${VERSION_CODENAME:-bookworm}")"
-  echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared ${CODENAME} main" >/etc/apt/sources.list.d/cloudflared.list
-  apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cloudflared >/dev/null
+  ARCH="$(dpkg --print-architecture)"   # arm64 on Pi 3/4/5 64-bit, armhf on 32-bit
+  DEB="$(mktemp /tmp/cloudflared.XXXXXX.deb)"
+  curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${ARCH}.deb" -o "$DEB"
+  dpkg -i "$DEB" >/dev/null </dev/null || apt-get install -f -y -qq >/dev/null </dev/null
+  rm -f "$DEB"
 fi
+command -v cloudflared >/dev/null || { echo "cloudflared did not install. Check the Pi's internet connection and run this again."; exit 1; }
+echo "cloudflared $(cloudflared --version 2>/dev/null | head -1)"
 
 if [ ! -f /root/.cloudflared/cert.pem ]; then
   say "Log in to Cloudflare"
@@ -105,3 +109,6 @@ echo "Useful commands:"
 echo "  sudo systemctl status crayons-camera cloudflared"
 echo "  sudo journalctl -u crayons-camera -f"
 echo "  curl -fsSL https://crayonsreader.com/pi/install.sh | sudo bash   # re-run any time to update"
+}
+
+main "$@"
