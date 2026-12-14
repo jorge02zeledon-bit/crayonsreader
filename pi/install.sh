@@ -13,7 +13,7 @@ set -euo pipefail
 
 HOSTNAME_PUBLIC="${CAMERA_HOSTNAME:-camera.crayonsreader.com}"
 TUNNEL_NAME="${TUNNEL_NAME:-crayons-school-camera}"
-REPO_RAW="https://raw.githubusercontent.com/jorge02zeledon-bit/crayonsreader/main/pi"
+REPO_RAW="https://crayonsreader.com/pi"
 APP_DIR=/opt/crayons-camera
 CONF_DIR=/etc/crayons-camera
 DATA_DIR=/var/lib/crayons-camera
@@ -104,4 +104,4 @@ echo
 echo "Useful commands:"
 echo "  sudo systemctl status crayons-camera cloudflared"
 echo "  sudo journalctl -u crayons-camera -f"
-echo "  sudo bash $0        # re-run any time to update"
+echo "  curl -fsSL https://crayonsreader.com/pi/install.sh | sudo bash   # re-run any time to update"
