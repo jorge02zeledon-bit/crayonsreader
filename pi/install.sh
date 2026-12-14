@@ -2,7 +2,7 @@
 # Crayons Reader · School Camera installer for Raspberry Pi OS (Bookworm or newer).
 #
 # What it does:
-#   1. installs picamera2 / OpenCV / ffmpeg and the camera server as a systemd service on localhost:8080
+#   1. installs picamera2 / OpenCV / ffmpeg and the camera server as a systemd service on localhost:8081
 #   2. generates the camera password and prints it once
 #   3. installs cloudflared, logs in to your Cloudflare account, creates a tunnel and
 #      publishes the camera at https://camera.crayonsreader.com
@@ -15,6 +15,7 @@ main() {
 
 HOSTNAME_PUBLIC="${CAMERA_HOSTNAME:-camera.crayonsreader.com}"
 TUNNEL_NAME="${TUNNEL_NAME:-crayons-school-camera}"
+CAMERA_PORT=8081   # 8080 is often taken by other scanner software on the Pi
 REPO_RAW="https://crayonsreader.com/pi"
 APP_DIR=/opt/crayons-camera
 CONF_DIR=/etc/crayons-camera
@@ -53,8 +54,8 @@ systemctl daemon-reload
 systemctl stop crayons-camera.service 2>/dev/null || true
 pkill -f "camera_server.py" 2>/dev/null || true      # stray copies from earlier runs
 sleep 1
-if ss -ltn 2>/dev/null | grep -q ':8080 '; then
-  echo "Something else is using port 8080 on this Pi:"; ss -ltnp | grep ':8080 ' || true
+if ss -ltn 2>/dev/null | grep -q ":${CAMERA_PORT} "; then
+  echo "Something else is using port ${CAMERA_PORT} on this Pi:"; ss -ltnp | grep ":${CAMERA_PORT} " || true
   echo "Stop that program (or set CAMERA_PORT in the service file) and run this installer again."; exit 1
 fi
 systemctl enable crayons-camera.service >/dev/null 2>&1
@@ -95,7 +96,7 @@ tunnel: ${TUNNEL_ID}
 credentials-file: ${CRED}
 ingress:
   - hostname: ${HOSTNAME_PUBLIC}
-    service: http://localhost:8080
+    service: http://localhost:${CAMERA_PORT}
   - service: http_status:404
 YML
 cloudflared tunnel route dns --overwrite-dns "$TUNNEL_NAME" "$HOSTNAME_PUBLIC" || true
