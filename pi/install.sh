@@ -50,11 +50,20 @@ chown root:video "$CONF_DIR/password"; chmod 640 "$CONF_DIR/password"
 
 cp "$APP_DIR/crayons-camera.service" /etc/systemd/system/crayons-camera.service
 systemctl daemon-reload
-systemctl enable --now crayons-camera.service
-sleep 2
-if ! systemctl is-active --quiet crayons-camera.service; then
-  echo "The camera server did not start. Last log lines:"; journalctl -u crayons-camera -n 20 --no-pager; exit 1
+systemctl stop crayons-camera.service 2>/dev/null || true
+pkill -f "camera_server.py" 2>/dev/null || true      # stray copies from earlier runs
+sleep 1
+if ss -ltn 2>/dev/null | grep -q ':8080 '; then
+  echo "Something else is using port 8080 on this Pi:"; ss -ltnp | grep ':8080 ' || true
+  echo "Stop that program (or set CAMERA_PORT in the service file) and run this installer again."; exit 1
 fi
+systemctl enable crayons-camera.service >/dev/null 2>&1
+systemctl restart crayons-camera.service
+sleep 3
+if ! systemctl is-active --quiet crayons-camera.service; then
+  echo "The camera server did not start. Last log lines:"; journalctl -u crayons-camera -n 25 --no-pager; exit 1
+fi
+echo "Camera server running ($(journalctl -u crayons-camera -n 30 --no-pager 2>/dev/null | grep -o 'Using .*' | tail -1))"
 
 say "Installing cloudflared"
 if ! command -v cloudflared >/dev/null; then
