@@ -4,8 +4,9 @@
 # What it does:
 #   1. installs picamera2 / OpenCV / ffmpeg and the camera server as a systemd service on localhost:8081
 #   2. generates the camera password and prints it once
-#   3. installs cloudflared, logs in to your Cloudflare account, creates a tunnel and
-#      publishes the camera at https://camera.crayonsreader.com
+#   3. if the bookscanner web UI (port 8080) is on this Pi, puts a password door in front of it
+#   4. installs cloudflared, logs in to your Cloudflare account, creates a tunnel and publishes
+#      the camera at https://camera.crayonsreader.com and the scanner at https://scanner.crayonsreader.com
 #
 # Run on the Pi:   curl -fsSL https://crayonsreader.com/pi/install.sh | sudo bash
 # or from a clone: sudo bash pi/install.sh
@@ -14,6 +15,8 @@ set -euo pipefail
 main() {
 
 HOSTNAME_PUBLIC="${CAMERA_HOSTNAME:-camera.crayonsreader.com}"
+SCANNER_HOSTNAME="${SCANNER_HOSTNAME:-scanner.crayonsreader.com}"
+SCANNER_PORT=8082  # the password door; the bookscanner itself stays on 8080
 TUNNEL_NAME="${TUNNEL_NAME:-crayons-school-camera}"
 CAMERA_PORT=8081   # 8080 is often taken by other scanner software on the Pi
 REPO_RAW="https://crayonsreader.com/pi"
@@ -35,11 +38,11 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-opencv ffm
 say "Installing the camera server"
 id -u crayons-camera >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin --groups video crayons-camera
 mkdir -p "$APP_DIR" "$CONF_DIR" "$DATA_DIR/media"
-for f in camera_server.py crayons-camera.service; do
+for f in camera_server.py crayons-camera.service authproxy.py crayons-scanner.service; do
   if [ -n "$SRC_DIR" ] && [ -f "$SRC_DIR/$f" ]; then cp "$SRC_DIR/$f" "$APP_DIR/$f"; else curl -fsSL "$REPO_RAW/$f" -o "$APP_DIR/$f"; fi
 done
 chown -R crayons-camera:video "$DATA_DIR"
-chmod 755 "$APP_DIR/camera_server.py"
+chmod 755 "$APP_DIR/camera_server.py" "$APP_DIR/authproxy.py"
 
 if [ ! -s "$CONF_DIR/password" ]; then
   tr -dc 'a-z0-9' </dev/urandom | head -c 4 >"$CONF_DIR/password"; echo -n '-' >>"$CONF_DIR/password"
@@ -65,6 +68,23 @@ if ! systemctl is-active --quiet crayons-camera.service; then
   echo "The camera server did not start. Last log lines:"; journalctl -u crayons-camera -n 25 --no-pager; exit 1
 fi
 echo "Camera server running ($(journalctl -u crayons-camera -n 30 --no-pager 2>/dev/null | grep -o 'Using .*' | tail -1))"
+
+say "Book scanner door"
+if systemctl list-unit-files 2>/dev/null | grep -q '^bookscanner.service' || ss -ltn 2>/dev/null | grep -q ':8080 '; then
+  cp "$APP_DIR/crayons-scanner.service" /etc/systemd/system/crayons-scanner.service
+  systemctl daemon-reload
+  systemctl enable crayons-scanner.service >/dev/null 2>&1
+  systemctl restart crayons-scanner.service
+  sleep 1
+  if systemctl is-active --quiet crayons-scanner.service; then
+    echo "bookscanner found on port 8080; it will be reachable with the same password at https://${SCANNER_HOSTNAME}"
+    HAVE_SCANNER=1
+  else
+    echo "The scanner door did not start:"; journalctl -u crayons-scanner -n 10 --no-pager
+  fi
+else
+  echo "No bookscanner web UI on this Pi (nothing on port 8080); skipping."
+fi
 
 say "Installing cloudflared"
 if ! command -v cloudflared >/dev/null; then
@@ -97,9 +117,12 @@ credentials-file: ${CRED}
 ingress:
   - hostname: ${HOSTNAME_PUBLIC}
     service: http://localhost:${CAMERA_PORT}
+  - hostname: ${SCANNER_HOSTNAME}
+    service: http://localhost:${SCANNER_PORT}
   - service: http_status:404
 YML
 cloudflared tunnel route dns --overwrite-dns "$TUNNEL_NAME" "$HOSTNAME_PUBLIC" || true
+cloudflared tunnel route dns --overwrite-dns "$TUNNEL_NAME" "$SCANNER_HOSTNAME" || true
 if ! systemctl list-unit-files | grep -q '^cloudflared.service'; then
   cloudflared service install
 fi
@@ -108,6 +131,7 @@ systemctl restart cloudflared
 
 say "Done"
 echo "Camera page:   https://${HOSTNAME_PUBLIC}"
+[ -n "${HAVE_SCANNER:-}" ] && echo "Book scanner:  https://${SCANNER_HOSTNAME}"
 echo "Username:      crayons"
 if [ -n "${NEW_PASSWORD:-}" ]; then
   echo "Password:      $(cat "$CONF_DIR/password")"
@@ -117,7 +141,7 @@ else
 fi
 echo
 echo "Useful commands:"
-echo "  sudo systemctl status crayons-camera cloudflared"
+echo "  sudo systemctl status crayons-camera crayons-scanner cloudflared"
 echo "  sudo journalctl -u crayons-camera -f"
 echo "  curl -fsSL https://crayonsreader.com/pi/install.sh | sudo bash   # re-run any time to update"
 }

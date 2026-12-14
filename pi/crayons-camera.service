@@ -14,7 +14,7 @@ Environment=CAMERA_MEDIA=/var/lib/crayons-camera/media
 Environment=CAMERA_PASSWORD_FILE=/etc/crayons-camera/password
 ExecStart=/usr/bin/python3 /opt/crayons-camera/camera_server.py
 Restart=always
-RestartSec=3
+RestartSec=10
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/crayons-camera

@@ -1,0 +1,22 @@
+[Unit]
+Description=Crayons Reader password door for the bookscanner web UI
+After=network-online.target bookscanner.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=crayons-camera
+Group=video
+Environment=PROXY_HOST=127.0.0.1
+Environment=PROXY_PORT=8082
+Environment=PROXY_TARGET=http://127.0.0.1:8080
+Environment=CAMERA_PASSWORD_FILE=/etc/crayons-camera/password
+ExecStart=/usr/bin/python3 /opt/crayons-camera/authproxy.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

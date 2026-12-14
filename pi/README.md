@@ -21,6 +21,10 @@ Part way through, the installer prints a Cloudflare login link. Open it on your 
 
 At the end it prints the camera page address, the username `crayons`, and a generated password. **Write the password down**, it is only stored on the Pi in `/etc/crayons-camera/password`.
 
+## Your existing bookscanner
+
+If the Pi already runs the bookscanner web UI from the raspberry-pi-beta-camera-scanner project on port 8080, the installer notices and publishes it too, behind the same username and password, at **https://scanner.crayonsreader.com**. The bookscanner itself is not changed.
+
 ## Using it
 
 Open https://camera.crayonsreader.com from anywhere, enter the username and password, and you get:
