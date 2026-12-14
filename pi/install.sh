@@ -26,6 +26,7 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 say() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 
 say "Installing packages"
+rm -f /etc/apt/sources.list.d/cloudflared.list   # left by an older version of this installer; it breaks apt on newer OS releases
 apt-get update -qq </dev/null
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-picamera2 python3-opencv ffmpeg curl ca-certificates gnupg >/dev/null </dev/null || \
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-opencv ffmpeg curl ca-certificates gnupg >/dev/null </dev/null
