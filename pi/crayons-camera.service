@@ -1,6 +1,6 @@
 [Unit]
 Description=Crayons Reader school camera server
-After=network-online.target
+After=network-online.target bookscanner.service
 Wants=network-online.target
 
 [Service]
@@ -9,6 +9,8 @@ User=crayons-camera
 Group=video
 SupplementaryGroups=video render
 Environment=CAMERA_HOST=127.0.0.1
+# usb = never take the Pi camera module; that one belongs to the bookscanner
+Environment=CAMERA_BACKEND=usb
 Environment=CAMERA_PORT=8081
 Environment=CAMERA_MEDIA=/var/lib/crayons-camera/media
 Environment=CAMERA_PASSWORD_FILE=/etc/crayons-camera/password
