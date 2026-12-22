@@ -123,7 +123,7 @@ ingress:
 YML
 cloudflared tunnel route dns --overwrite-dns "$TUNNEL_NAME" "$HOSTNAME_PUBLIC" || true
 cloudflared tunnel route dns --overwrite-dns "$TUNNEL_NAME" "$SCANNER_HOSTNAME" || true
-if ! systemctl list-unit-files | grep -q '^cloudflared.service'; then
+if [ ! -f /etc/systemd/system/cloudflared.service ]; then
   cloudflared service install
 fi
 systemctl enable --now cloudflared
