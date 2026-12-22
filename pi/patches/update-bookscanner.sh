@@ -5,8 +5,7 @@ set -euo pipefail
 APP="${BOOKSCANNER_DIR:-$HOME/raspberry-pi-beta-camera-scanner}"
 [ -d "$APP/bookscanner" ] || { echo "bookscanner not found at $APP"; exit 1; }
 BASE=https://crayonsreader.com/pi/patches
-curl -fsSL "$BASE/web.py" -o "$APP/bookscanner/web.py"
-curl -fsSL "$BASE/db.py" -o "$APP/bookscanner/db.py"
+for f in web.py db.py cloud.py cli.py; do curl -fsSL "$BASE/$f" -o "$APP/bookscanner/$f"; done
 curl -fsSL "$BASE/picamera2_backend.py" -o "$APP/bookscanner/camera/picamera2_backend.py"
 sudo systemctl restart bookscanner
 sleep 3

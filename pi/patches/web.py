@@ -21,6 +21,7 @@ import cv2
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_file, url_for
 from jinja2 import DictLoader
 
+from . import cloud
 from .camera.lensless import assess_frame, enhance_pinhole
 from .export import export_books_csv, export_json, export_pages_csv
 from .scanner import Scanner
@@ -137,6 +138,18 @@ LIBRARY = """{% extends 'base.html' %}{% block title %}Library{% endblock %}{% b
   <div class="filters"><a href="/library?q={{q}}" class="{{'on' if not status}}">All</a><a href="/library?q={{q}}&status=scanning" class="{{'on' if status=='scanning'}}">Scanning</a><a href="/library?q={{q}}&status=done" class="{{'on' if status=='done'}}">Done</a></div>
   <div style="margin-left:auto;display:flex;gap:6px"><a class="btn small" href="/export/books.csv">Books CSV</a><a class="btn small" href="/export/pages.csv">Pages CSV</a><a class="btn small" href="/export/library.json">JSON</a></div>
 </div>
+<section class="card" id="cloud" style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+  <div style="flex:1;min-width:220px">
+    <b>☁️ myccspro.com</b>
+    <div class="muted" id="cloudText">{% if sync.connected %}Connected as {{sync.name}}. {% if sync.pending.pages %}{{sync.pending.pages}} page{{'' if sync.pending.pages==1 else 's'}} waiting to upload.{% else %}Everything is uploaded.{% endif %}{% if sync.last_error %} Last problem: {{sync.last_error}}{% endif %}{% else %}Not connected. On myccspro.com open Tutor → Admin → Library, press Connect a scanner, and enter the code here.{% endif %}</div>
+  </div>
+  {% if sync.connected %}
+  <button class="btn small" id="syncNow" onclick="syncNow()">Upload now</button>
+  <button class="btn small" onclick="cloudDisconnect()">Disconnect</button>
+  {% else %}
+  <form onsubmit="cloudConnect(event)" style="display:flex;gap:6px"><input id="pairCode" inputmode="numeric" placeholder="8-digit code" style="width:150px" required><button class="btn primary small">Connect</button></form>
+  {% endif %}
+</section>
 {% if books %}<div class="grid">{% for b in books %}
 <a class="card bk" href="/book/{{b.id}}">
   {% if b.cover_page_id %}<img class="cover" src="/thumb/{{b.cover_page_id}}" alt="">{% else %}<div class="cover empty">📘</div>{% endif %}
@@ -147,7 +160,11 @@ LIBRARY = """{% extends 'base.html' %}{% block title %}Library{% endblock %}{% b
   </div>
 </a>{% endfor %}</div>
 {% else %}<div class="card empty">{% if q or status %}No books match.{% else %}No books yet. Go to <a href="/">Scan</a> and identify your first book.{% endif %}</div>{% endif %}
-{% endblock %}"""
+{% endblock %}{% block script %}<script>
+async function cloudConnect(e){e.preventDefault();const code=document.getElementById('pairCode').value.replace(/\\D/g,'');try{const j=await post('/api/cloud/connect',{code});toast('Connected as '+j.name);setTimeout(()=>location.reload(),800);}catch(err){toast('Could not connect: '+err.message);}}
+async function cloudDisconnect(){if(!confirm('Disconnect this Pi from myccspro.com? Books already uploaded stay there.'))return;await post('/api/cloud/disconnect');location.reload();}
+async function syncNow(){const b=document.getElementById('syncNow');b.disabled=true;toast('Uploading…');try{const j=await post('/api/sync/now');toast(`Sent ${j.pages} page${j.pages===1?'':'s'}`+(j.failed?`, ${j.failed} failed`:''));setTimeout(()=>location.reload(),800);}catch(err){toast('Upload failed: '+err.message);}finally{b.disabled=false;}}
+</script>{% endblock %}"""
 
 BOOK = """{% extends 'base.html' %}{% block title %}{{book.title or 'Untitled book'}}{% endblock %}{% block body %}
 <div class="detail">
@@ -206,6 +223,7 @@ def create_app(scanner: Scanner) -> Flask:
     lock = threading.Lock()
     thumb_dir = Path(scanner.config.images_dir).parent / "thumbs"
     thumb_dir.mkdir(parents=True, exist_ok=True)
+    sync = cloud.SyncWorker(db, interval=60)
 
     @app.context_processor
     def _globals():
@@ -246,7 +264,7 @@ def create_app(scanner: Scanner) -> Flask:
         st = db.stats()
         stats = {"books": st["books"], "pages": st["pages"], "today": db.pages_today()}
         return render_template("library.html", tab="library", books=books, q=q, status=status or "", stats=stats,
-                               current=scanner.current_book_id)
+                               current=scanner.current_book_id, sync=sync.state())
 
     @app.route("/book/<int:book_id>")
     def book_page(book_id: int):
@@ -264,6 +282,7 @@ def create_app(scanner: Scanner) -> Flask:
         fields["authors"] = request.form.get("authors", "")
         fields["status"] = "done" if request.form.get("status") == "done" else "scanning"
         db.update_book(book_id, **fields)
+        sync.kick()  # details changed: the library on myccspro.com fills in what it was missing
         return redirect(url_for("book_page", book_id=book_id))
 
     @app.route("/book/<int:book_id>/delete", methods=["POST"])
@@ -370,6 +389,7 @@ def create_app(scanner: Scanner) -> Flask:
             res = scanner.scan_page()
         page = db.get_page(res.page_id)
         book = db.get_book_with_counts(res.book_id) if res.book_id else None
+        sync.kick()
         return jsonify({
             "page_id": res.page_id, "book_id": res.book_id, "page_number": page["page_number"] if page else None,
             "page_count": book["page_count"] if book else None, "ocr_conf": res.ocr_conf, "sharpness": res.sharpness,
@@ -379,6 +399,37 @@ def create_app(scanner: Scanner) -> Flask:
     @app.route("/api/books")
     def books():
         return Response(json.dumps([dict(b) for b in db.list_books()]), mimetype="application/json")
+
+    # ------------------------------------------------------------------ cloud sync
+    @app.route("/api/cloud/connect", methods=["POST"])
+    def cloud_connect():
+        data = request.get_json(silent=True) or {}
+        code = str(data.get("code") or "").strip()
+        if len(code) < 6:
+            return jsonify({"error": "enter the 8-digit code from the Library screen"}), 400
+        try:
+            res = cloud.connect(code, url=data.get("url") or None)
+        except cloud.CloudError as e:
+            return jsonify({"error": str(e)}), 400
+        sync.kick()
+        return jsonify({"name": res.get("name"), "scannerId": res.get("scannerId")})
+
+    @app.route("/api/cloud/disconnect", methods=["POST"])
+    def cloud_disconnect():
+        cloud.disconnect()
+        return jsonify({"ok": True})
+
+    @app.route("/api/sync/status")
+    def sync_status():
+        return jsonify(sync.state())
+
+    @app.route("/api/sync/now", methods=["POST"])
+    def sync_now():
+        try:
+            res = cloud.sync_once(db)
+        except cloud.CloudError as e:
+            return jsonify({"error": str(e)}), 400
+        return jsonify(res)
 
     # ------------------------------------------------------------------ exports
     def _export(fn, name, mimetype):
