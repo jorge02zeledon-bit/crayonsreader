@@ -241,7 +241,7 @@ def sync_once(db: Database, limit: int = 200, progress=None) -> dict:
                         db.conn.execute("INSERT OR REPLACE INTO cloud_pages (page_id, cloud_page_id, synced_at) VALUES (?,?,?)", (p["id"], None, _now()))
                     continue
                 data, mime = _image_payload(p["image_path"])
-                fields = {"bookId": p["cloud_book_id"], "pageNumber": p["page_number"], "ocrText": (p["ocr_text"] or "").strip() or None, "sharpness": p["sharpness"]}
+                fields = {"bookId": p["cloud_book_id"], "pageNumber": p["page_number"], "ocrText": (p["ocr_text"] or "").strip() or None, "sharpness": p["sharpness"], "ocrWords": p["ocr_words"] if "ocr_words" in p.keys() else None}
                 body, ctype = _multipart(fields, (f"page-{p['page_number']:04d}.jpg", data, mime))
                 res = _request("POST", "/api/tutor/scanner/page", token, body, ctype)
                 with db.conn:

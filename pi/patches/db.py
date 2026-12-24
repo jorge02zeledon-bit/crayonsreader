@@ -92,6 +92,7 @@ class PageRecord:
     ocr_conf: Optional[float] = None
     skew_degrees: Optional[float] = None
     sharpness: Optional[float] = None
+    ocr_words: Optional[str] = None   # JSON word boxes from ocr.py, for the text layer in the online reader
 
 
 class Database:
@@ -131,6 +132,9 @@ class Database:
             for col, decl in self.BOOK_EXTRA_COLUMNS.items():
                 if col not in have:
                     self.conn.execute(f"ALTER TABLE books ADD COLUMN {col} {decl}")
+            page_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(pages)")}
+            if "ocr_words" not in page_cols:
+                self.conn.execute("ALTER TABLE pages ADD COLUMN ocr_words TEXT")
 
     def close(self) -> None:
         self.conn.close()
@@ -265,10 +269,10 @@ class Database:
             rec.page_number = int(row["n"])
         with self.tx() as c:
             cur = c.execute(
-                """INSERT INTO pages (book_id,session_id,page_number,image_path,ocr_text,ocr_conf,skew_degrees,sharpness,width,height,captured_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                """INSERT INTO pages (book_id,session_id,page_number,image_path,ocr_text,ocr_conf,skew_degrees,sharpness,width,height,captured_at,ocr_words)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (rec.book_id, rec.session_id, rec.page_number, rec.image_path, rec.ocr_text, rec.ocr_conf,
-                 rec.skew_degrees, rec.sharpness, rec.width, rec.height, now_iso()),
+                 rec.skew_degrees, rec.sharpness, rec.width, rec.height, now_iso(), rec.ocr_words),
             )
             return int(cur.lastrowid)
 
